@@ -204,3 +204,15 @@ CREATE TABLE Compras.Direccion_Proveedor (
 );
 PRINT 'Tabla Direccion Proveedor Creada';
 GO
+
+
+
+
+
+
+
+
+
+
+
+

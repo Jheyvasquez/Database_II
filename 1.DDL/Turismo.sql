@@ -107,8 +107,10 @@ CREATE TABLE JSVM.Pais (
     idpais int primary key identity (1,1),
     nombrepais varchar(40) not null,
     codigoiso varchar (3) not null, 
+	fecha_registro datetime default getdate(),
     constraint UQ_nombrepais UNIQUE(nombrepais),
     constraint UQ_codigoiso UNIQUE(codigoiso)
+
 );
 PRINT 'Tabla JSVM.Pais creada exitosamente';
 GO
@@ -736,4 +738,199 @@ CREATE TABLE Transporte.Vehiculo (
 );
 print 'tabla vehiculo creada'
 go
+
+-- 1. Eliminar primero la tabla hija (Paquete) y luego la padre (tipo_paquete)
+IF OBJECT_ID('Lugar.Paquete', 'U') IS NOT NULL
+BEGIN 
+    DROP TABLE Lugar.Paquete;
+    PRINT 'Tabla Lugar.Paquete eliminada';
+END 
+GO 
+
+IF OBJECT_ID('Lugar.tipo_paquete', 'U') IS NOT NULL
+BEGIN 
+    DROP TABLE Lugar.tipo_paquete;
+    PRINT 'Tabla Lugar.tipo_paquete eliminada';
+END 
+GO 
+
+-- 2. Crear tablas del esquema Lugar
+CREATE TABLE Lugar.tipo_paquete (
+    idtipopaquete int identity(1,1),
+    constraint PK_tipo_paquete primary key (idtipopaquete)
+
+
+
+
+);
+PRINT 'Tabla Lugar.tipo_paquete creada';
+GO
+
+CREATE TABLE Lugar.Paquete (
+    idpaquete int identity(1,1),
+    nombre_paquete varchar(200) not null,
+    idtipopaquete int not null,
+    duracion_dias int not null,
+    duracion_noches int not null,
+    precio_base decimal(10,2) not null,
+    precio_persona_adicional decimal(10,2) default 0.00,
+    capacidad_min int default 1,
+    capacidad_max int default 10,
+    inc_hospedaje bit default 1,
+    inc_transporte bit default 0,
+    inc_alimentacion bit default 0,
+    inc_guia bit default 0,
+    estado_paquete varchar(20) default 'Activo',
+    fecha_registro datetime default getdate(),
+    constraint PK_paquete primary key (idpaquete),
+    constraint FK_idtipopaquete foreign key (idtipopaquete) references Lugar.tipo_paquete (idtipopaquete),
+    constraint CHK_estadopaquete CHECK (estado_paquete in ('Activo', 'Inactivo', 'Promocion'))
+);
+PRINT 'Tabla Lugar.Paquete creada';
+GO
+
+-- 3. Crear tablas del esquema Ventas
+IF OBJECT_ID('Ventas.Medio_Pago', 'U') IS NOT NULL
+BEGIN 
+    DROP TABLE Ventas.Medio_Pago;
+    PRINT 'Tabla Ventas.Medio_Pago eliminada';
+END 
+GO 
+
+CREATE TABLE Ventas.Medio_Pago (
+    idmediopago int identity(1,1),
+    nombre_medio varchar(50) not null,
+    tipo varchar(30) not null,
+    comision_porcentaje decimal(10,2) default 0.00,
+    constraint PK_medio_pago primary key (idmediopago),
+    constraint UQ_medio_pago UNIQUE (nombre_medio),
+    constraint CHK_tipo_medio CHECK (tipo in ('Efectivo', 'Tarjeta', 'Transferencia', 'Billetera digital'))
+);
+PRINT 'Tabla Ventas.Medio_Pago creada';
+GO
+
+IF OBJECT_ID('Ventas.Estado_Reserva', 'U') IS NOT NULL
+BEGIN 
+    DROP TABLE Ventas.Estado_Reserva;
+    PRINT 'Tabla Ventas.Estado_Reserva eliminada';
+END 
+GO 
+
+CREATE TABLE Ventas.Estado_Reserva (
+    idestadoreserva int identity(1,1),
+    nombre varchar(30) not null,
+    descripcion varchar(max) null,
+    fecha_registro datetime default getdate(),
+    constraint PK_estado_reserva primary key (idestadoreserva)
+);
+PRINT 'Tabla Ventas.Estado_Reserva creada';
+GO
+
+IF OBJECT_ID('Ventas.Reserva', 'U') IS NOT NULL
+BEGIN 
+    DROP TABLE Ventas.Reserva;
+    PRINT 'Tabla Ventas.Reserva eliminada';
+END 
+GO 
+
+CREATE TABLE Ventas.Reserva (
+    idreserva int identity (1,1) , 
+	constraint PK_reservas primary key (idreserva),
+	codigo_reserva varchar (20) not null
+	constraint UQ_codigo_reeserva UNIQUE (codigo_reserva),
+	idcliente int not null,
+	idpaquete int not null,
+	idempleado int not null,
+	idalojamiento int not null,
+	idhabitacion int not null,
+	fecha_reserva datetime default getdate(),
+	fecha_inicio date not null,
+	fecha_termini date not null,
+	numero_persona int not null,
+	precio_total decimal (10, 2) not null,
+	idestadoreserva int not null , 
+	observaciones varchar(500) null,
+	fecha_registro datetime default getdate(),
+	constraint FK_cliente_reserva 
+	foreign key (idcliente) references Ventas.cliente(idpersona),
+	constraint FK_paquete_en_Reserva 
+	foreign key (idpaquete) references Lugar.paquete(idpaquete),
+	constraint FK_empleado_reserva 
+	foreign key (idempleado) references RRHH.empleado(idpersona),
+	constraint FK_alojamiento_Reserva 
+	foreign key (idalojamiento) references Hospedaje.Alojamiento
+	(idalojamiento),
+	constraint FK_habitacion_reserva
+	foreign key (idhabitacion) references Hospedaje.Habitacion(idhabitacion),
+	constraint FK_estado_reserva 
+	foreign key(idestadoreserva) references Ventas.estado_reserva (idestadoreserva),
+);
+PRINT 'Tabla Reserva creada';
+GO
+
+
+IF OBJECT_ID('Ventas.Pago', 'U') IS NOT NULL
+BEGIN 
+    DROP TABLE Ventas.Pago;
+    PRINT 'Tabla Ventas.Pago eliminada';
+END 
+GO 
+
+CREATE TABLE Ventas.Pago (
+	idpago int identity(1,1), 
+	constraint FK_pago primary key (idpago),
+	idreserva int not null,
+	constraint FK_reserva_Pago 
+	foreign key (idreserva) references Ventas.Reserva(idreserva),
+	idmediopago int not null,
+	constraint FK_medio_pago
+	foreign key (idmediopago) references Ventas.Medio_pago (idmediopago),
+	monto decimal (10,2) not null,
+	fecha_pago datetime default getdate(),
+	num_operacion varchar(50) not null,
+	comprobante varchar(100),
+	estado_pago varchar(15) default 'Pendiente',
+	fehca_registro datetime default getdate(),
+	constraint CHK_estado_pago
+	CHECK (estado_pago in ('pendiente' ,'confirmado' , 'Rechazado' ,'Anulado'))
+);
+PRINT 'Tabla Pago creada';
+GO
+
+IF OBJECT_ID('Lugar.Paquete_Lugar', 'U') IS NOT NULL
+BEGIN 
+    DROP TABLE Lugar.Paquete_Lugar;
+    PRINT 'Tabla Lugar.Paquete_Lugar eliminada';
+END 
+GO 
+
+CREATE TABLE Lugar.Paquete_Lugar (
+    idpaquete int not null,
+	idlugarturistico int not null,
+	constraint PK_paquete_lugar primary key (idpaquete, idlugarturistico),
+	constraint FK_paqlugar_paquete
+	foreign key (idpaquete) references lugar.Paquete(idpaquete)
+		ON DELETE CASCADE,
+	constraint FK_lugar_paquetelug
+	foreign key (idlugarturistico) references Lugar.Lugar_turistico
+	(idlugarturistico) on delete Cascade,
+	orden_visita int default 1, 
+	tiempo_visita_horas decimal (4,2) default 2.00,
+	fecha_registro datetime default getdate()
+);
+PRINT 'Tabla Paquete_Lugar creada';
+GO
+
+
+
+
+
+
+
+
+
+
+
+
+
 
